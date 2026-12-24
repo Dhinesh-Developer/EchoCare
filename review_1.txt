@@ -1,0 +1,200 @@
+ECHOCARE – AI HEALTHCARE COMPANION
+IV YEAR PROJECT REVIEW PRESENTATION CONTENT
+Review date: 30.12.2026
+
+1. PROJECT OBJECTIVES
+
+• Build a unified personal health record system for individuals and family profiles.
+• Collect health information through text, structured forms, and voice input.
+• Support English and Tamil voice input, while preserving the original wording and an English copy.
+• Track symptoms, daily wellness, vitals, medicines, medical reports, and health timelines.
+• Provide a retrieval-augmented chatbot that answers from the selected user's own records.
+• Prevent unsupported answers, cross-user data mixing, diagnosis, and unsafe medical claims.
+• Generate clinician-friendly summaries and trustworthy document verification information.
+• Protect patient data through authentication, profile-level authorization, KYC approval, consent controls, and audit logging.
+
+2. EXISTING SYSTEM AND IDENTIFIED RESEARCH GAP
+
+Existing system limitations
+
+• Health information is scattered across paper reports, messages, phone notes, and different applications.
+• Patients often cannot remember the exact timeline of symptoms, medicines, or readings during a consultation.
+• General-purpose chatbots may answer with medical knowledge that is unrelated to the patient's own records.
+• Many systems do not clearly distinguish patient-entered information, extracted data, and AI-generated text.
+• Family members' records can become mixed when profile separation is weak.
+• Uploaded medical documents may lack integrity history, version tracking, and human review.
+• Voice input in regional languages is not consistently converted into usable, searchable records.
+
+Research and implementation gap
+
+• A practical system is needed that combines longitudinal health records, profile-scoped RAG, voice collection, safety screening, and document trust in one workflow.
+• The assistant must answer only from evidence belonging to the active user and profile.
+• When evidence is missing, the system must explicitly report that no matching record was found instead of guessing.
+• The system must support human approval for identity and document verification.
+
+3. PROPOSED SOLUTION
+
+EchoCare is proposed as a privacy-aware AI healthcare companion with the following design.
+
+• A React and TypeScript web application provides the user interface.
+• A FastAPI backend manages authentication, records, profiles, files, RAG, safety, and reports.
+• MongoDB stores users, profiles, records, reports, medicines, KYC information, sharing data, and audit events.
+• ChromaDB stores a rebuildable vector index of profile-scoped evidence.
+• Google Gemini is optional for generation, transcription, extraction, and embeddings.
+• Tavily is optional and restricted to clearly general educational questions.
+• Every chatbot request is associated with the authenticated user and selected profile.
+• Record questions use private retrieved evidence only. If the evidence is absent, the response is “No such record found in your EchoCare records.”
+• Emergency screening runs before relevant content is stored or sent to an external AI provider.
+
+4. PHASE-I OUTCOMES
+
+• Completed the base React/Vite frontend and FastAPI backend.
+• Implemented JWT authentication with bcrypt password hashing.
+• Implemented administrator KYC approval before non-admin users can log in.
+• Implemented profile-scoped records for self and family members.
+• Implemented the guided Health Survey and voice-first symptom intake.
+• Implemented Daily Health tracking for wellness values, vitals, and medicine adherence.
+• Implemented report upload, report data extraction, and document storage.
+• Implemented RAG evidence indexing and profile-aware Echo Companion responses.
+• Implemented safety checks, dashboard views, timelines, alerts, sharing, and consultation reports.
+• Implemented the Document Vault and Verified Report as a combined Trust Center.
+• Removed duplicate and unnecessary user flows to simplify the product experience.
+• Added strict light-theme behavior and updated project documentation.
+
+5. IMPLEMENTATION APPROACH
+
+Development approach
+
+• Requirement analysis and feature grouping
+• Modular frontend page and component design
+• REST API design using FastAPI routers
+• MongoDB source-of-truth modeling
+• Evidence ingestion and vector retrieval using ChromaDB
+• Safety-first AI orchestration
+• Incremental integration of health records and reports
+• Automated testing and production build validation
+
+RAG processing flow
+
+1. Authenticate the user and identify the active profile.
+2. Run emergency and safety checks.
+3. Retrieve relevant evidence from that profile's indexed records.
+4. Keep private record questions inside the profile's evidence corpus.
+5. Use optional web context only for general educational questions.
+6. Generate a concise, non-diagnostic answer grounded in the supplied evidence.
+7. State clearly when the requested record is unavailable.
+8. Store the conversation with user and profile identifiers for continuity.
+
+6. MODULE IMPLEMENTATION
+
+User and identity modules
+
+• Registration with name, email, password, and KYC details
+• Administrator review and approval or rejection of new identity submissions
+• Login restriction until approval for non-admin users
+• JWT sessions and bcrypt password hashing
+
+Health collection modules
+
+• Guided Health Survey for demographics, concern, duration, severity, care context, treatment, and outcome
+• Voice recording and transcription for English and Tamil input
+• Original transcript and English copy storage
+• My Story functionality integrated into the guided intake flow
+
+Daily Health module
+
+• Sleep, water, stress, energy, pain, mood, steps, and notes
+• Blood pressure, fasting sugar, post-meal sugar, heart rate, SpO2, temperature, weight, and BMI
+• Medicine schedules, time slots, daily dose logging, missed-dose tracking, and adherence summaries
+
+Reports and trust modules
+
+• Medical report upload and structured values
+• OCR or AI-assisted extraction when configured
+• Reference-range and out-of-range indicators
+• Document Vault and Verified Report combined in the Trust Center
+• SHA-256 hashes, version history, integrity checks, and human review
+
+AI and support modules
+
+• Echo Companion RAG chatbot
+• AI Insights with evidence-based observations
+• Diagnostic Guard with safety-first handling
+• Dashboard, analytics, timeline, alerts, emergency card, sharing, and consultation report
+
+7. SYSTEM INTEGRATION
+
+• React frontend communicates with FastAPI through JSON and multipart HTTP requests.
+• FastAPI authentication dependencies validate JWT tokens and profile access on every protected request.
+• MongoDB stores the source records and application state.
+• RAG services convert records into evidence chunks and index them in ChromaDB.
+• The Echo agent retrieves evidence using the active profile identifier.
+• Gemini is called only when configured and permitted by the application's privacy controls.
+• Voice audio is sent to the transcription endpoint, then the resulting text is stored as a health record.
+• Medical files are stored with metadata and integrity hashes.
+• The frontend build is generated with Vite and can be served behind an HTTPS reverse proxy.
+
+8. TESTING AND VALIDATION
+
+Testing performed
+
+• Backend unit and API tests using Pytest.
+• Authentication and authorization tests.
+• Health record, survey, tracker, vitals, and medicine API tests.
+• RAG tagging, retrieval, and evidence-related tests.
+• Emergency safety and validation tests.
+• Trust, verification, privacy, sharing, and alert tests.
+• Frontend TypeScript validation with `npm run build`.
+• Backend syntax validation using Python compilation checks.
+• Manual browser validation of light theme, combined pages, registration flow, and navigation.
+
+Validation examples
+
+• User 1 records cannot be returned to User 2.
+• A private record question with no matching evidence returns the no-record response.
+• A non-admin user with pending KYC cannot log in.
+• The first registered user is created as the administrator.
+• Emergency content is screened before storage or AI processing.
+• `/tracker`, `/vitals`, and `/medicines` open the combined Daily Health page.
+• `/vault` and `/verified-report` open the combined Trust Center page.
+
+9. RESULTS AND PERFORMANCE ANALYSIS
+
+Functional results
+
+• EchoCare provides one place for health history, daily tracking, medicines, reports, and summaries.
+• The combined Daily Health page reduces navigation and provides more meaningful daily context.
+• Voice-first collection lowers the effort required to record symptoms.
+• The RAG assistant answers using profile-specific evidence instead of generic or cross-user information.
+• Missing records are reported explicitly, improving transparency and user trust.
+• KYC approval and document review add administrative trust controls.
+• Hashes and version history make document changes detectable.
+
+Performance observations
+
+• Frontend production build completes successfully with Vite.
+• MongoDB remains the source of truth, while ChromaDB can be rebuilt if the vector index is lost.
+• Retrieval limits are bounded to a small number of relevant chunks for responsive answers.
+• Optional external AI calls can be disabled, allowing the application to run with local or mock storage.
+• Real production latency, throughput, and clinical accuracy require deployment-specific measurement and are not claimed by this prototype.
+
+10. CONCLUSION
+
+• EchoCare demonstrates an integrated, privacy-aware health record and RAG assistant platform.
+• It combines structured health tracking, voice-based collection, medicine adherence, report management, and trusted summaries.
+• Its key design principle is evidence-grounded assistance: answer from the current user's records, never invent missing information, and never mix profiles.
+• Safety checks, KYC approval, role-based access, audit trails, hashes, and human review improve responsible use.
+• The system is suitable as a strong Phase-I project implementation and foundation for future production hardening.
+
+Future work
+
+• Production object storage for medical files
+• Automated end-to-end browser testing
+• Wearable device integrations
+• Issuer or DigiLocker verification where legally appropriate
+• Clinician portal and improved multilingual PDF generation
+• Deployment-scale performance monitoring and security testing
+
+PRESENTATION NOTE
+
+Use one main slide for each numbered section. Add screenshots of the dashboard, Health Survey voice intake, Daily Health page, Trust Center, Echo Companion, and admin KYC review where appropriate. Avoid claiming clinical accuracy or production-scale performance unless measured and documented.
