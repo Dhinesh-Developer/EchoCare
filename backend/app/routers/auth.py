@@ -13,8 +13,12 @@ class RegisterIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-    consent_ai: bool = False
-    consent_web: bool = False
+    legal_name: str = Field(min_length=1, max_length=100)
+    id_type: str = Field(min_length=2, max_length=30)
+    id_last4: str = Field(min_length=4, max_length=4)
+    date_of_birth: str = ""
+    phone: str = ""
+    address: str = ""
 
 
 class LoginIn(BaseModel):
@@ -43,9 +47,10 @@ async def register(body: RegisterIn):
     uid = new_id()
     user = {"_id": uid, "name": body.name.strip(), "email": email, "password_hash": hash_password(body.password),
             "is_admin": first, "language": "en", "created_at": now_iso(),
-            "privacy": {"ai_processing": body.consent_ai, "web_search": body.consent_web, "caregiver_sharing": True, "retention_days": None}}
+            "kyc": {"status": "identity_verified" if first else "identity_pending", "legal_name": body.legal_name.strip(), "id_type": body.id_type, "id_last4": body.id_last4, "date_of_birth": body.date_of_birth, "phone": body.phone, "address": body.address, "submitted_at": now_iso()},
+            "privacy": {"ai_processing": False, "web_search": False, "caregiver_sharing": True, "retention_days": None}}
     await db.users.insert_one(user)
-    for purpose, granted in (("ai_processing", body.consent_ai), ("web_search", body.consent_web)):
+    for purpose, granted in (("ai_processing", False), ("web_search", False)):
         await db.consents.insert_one({"_id": new_id(), "user_id": uid, "purpose": purpose, "granted": granted,
                                       "text": "Given at registration", "created_at": now_iso()})
     await db.profiles.insert_one({"_id": new_id(), "user_id": uid, "name": body.name.strip(), "relation": "self",
@@ -59,6 +64,8 @@ async def login(body: LoginIn):
     u = await get_db().users.find_one({"email": body.email.lower()})
     if not u or not verify_password(body.password, u["password_hash"]):
         raise HTTPException(401, "Incorrect email or password")
+    if not is_admin(u) and (u.get("kyc") or {}).get("status") != "identity_verified":
+        raise HTTPException(403, "Your identity verification is awaiting administrator approval")
     await audit(u, "login")
     try:
         from app.routers.safety_net import run_retention

@@ -9,11 +9,11 @@ import { Avatar, Btn } from './ui'
 
 const NAV: { label: string; items: { to: string; key: string; icon: ReactNode; admin?: boolean }[] }[] = [
   { label: 'main', items: [{ to: '/', key: 'dashboard', icon: <LayoutDashboard size={17} /> }, { to: '/analytics', key: 'analytics', icon: <BarChart3 size={17} /> }, { to: '/timeline', key: 'timeline', icon: <History size={17} /> }] },
-  { label: 'record', items: [{ to: '/story', key: 'story', icon: <ScrollText size={17} /> }, { to: '/survey', key: 'survey', icon: <ClipboardList size={17} /> }, { to: '/tracker', key: 'tracker', icon: <Activity size={17} /> }, { to: '/vitals', key: 'vitals', icon: <HeartPulse size={17} /> }, { to: '/reports', key: 'reports', icon: <FileText size={17} /> }, { to: '/labs', key: 'labs', icon: <FlaskConical size={17} /> }, { to: '/medicines', key: 'medicines', icon: <Pill size={17} /> }] },
+  { label: 'record', items: [{ to: '/survey', key: 'survey', icon: <ClipboardList size={17} /> }, { to: '/tracker', key: 'tracker', icon: <Activity size={17} /> }, { to: '/reports', key: 'reports', icon: <FileText size={17} /> }] },
   { label: 'ai', items: [{ to: '/insights', key: 'insights', icon: <Sparkles size={17} /> }, { to: '/echo', key: 'echo', icon: <MessageCircleHeart size={17} /> }, { to: '/guard', key: 'guard', icon: <ShieldCheck size={17} /> }] },
-  { label: 'care', items: [{ to: '/doctors', key: 'doctors', icon: <Map size={17} /> }, { to: '/appointments', key: 'appointments', icon: <CalendarClock size={17} /> }, { to: '/consult', key: 'consult', icon: <FileDown size={17} /> }, { to: '/emergency', key: 'emergency', icon: <Siren size={17} /> }, { to: '/family', key: 'family', icon: <Users size={17} /> }] },
-  { label: 'trust', items: [{ to: '/alerts', key: 'alerts', icon: <BellRing size={17} /> }, { to: '/vault', key: 'vault', icon: <FileLock2 size={17} /> }, { to: '/verified-report', key: 'verified_report', icon: <BadgeCheck size={17} /> }, { to: '/verification', key: 'verification', icon: <ShieldCheck size={17} /> }, { to: '/sharing', key: 'sharing', icon: <Share2 size={17} /> }, { to: '/privacy', key: 'privacy', icon: <LockKeyhole size={17} /> }] },
-  { label: 'more', items: [{ to: '/wellness', key: 'wellness', icon: <Target size={17} /> }, { to: '/learn', key: 'learn', icon: <GraduationCap size={17} /> }, { to: '/settings', key: 'settings', icon: <Settings size={17} /> }, { to: '/admin', key: 'admin', icon: <Stethoscope size={17} />, admin: true }] },
+  { label: 'care', items: [{ to: '/doctors', key: 'doctors', icon: <Map size={17} /> }, { to: '/consult', key: 'consult', icon: <FileDown size={17} /> }, { to: '/emergency', key: 'emergency', icon: <Siren size={17} /> }, { to: '/family', key: 'family', icon: <Users size={17} /> }] },
+  { label: 'trust', items: [{ to: '/alerts', key: 'alerts', icon: <BellRing size={17} /> }, { to: '/vault', key: 'vault', icon: <FileLock2 size={17} /> }, { to: '/sharing', key: 'sharing', icon: <Share2 size={17} /> }, { to: '/privacy', key: 'privacy', icon: <LockKeyhole size={17} /> }] },
+  { label: 'more', items: [{ to: '/wellness', key: 'wellness', icon: <Target size={17} /> }, { to: '/settings', key: 'settings', icon: <Settings size={17} /> }, { to: '/admin', key: 'admin', icon: <Stethoscope size={17} />, admin: true }] },
 ]
 
 function useOutside(ref: React.RefObject<HTMLElement>, cb: () => void) {
@@ -44,7 +44,7 @@ function SearchBox() {
 }
 
 export default function Layout() {
-  const { user, profile, profiles, switchProfile, theme, toggleTheme, lang, setLang, logout, t, toasts } = useApp()
+  const { user, profile, profiles, switchProfile, lang, setLang, logout, t, toasts } = useApp()
   const [open, setOpen] = useState(false); const loc = useLocation(); const { data: notif } = useFetch<any>('/api/notifications')
   useEffect(() => setOpen(false), [loc.pathname])
   const mainRef = useRef<HTMLElement>(null)
@@ -63,7 +63,6 @@ export default function Layout() {
         <SearchBox /><div className="spacer" />
         <div className="row" title={t('profile')}><select className="select" style={{ width: 'auto', borderRadius: 999, padding: '8px 14px' }} value={profile?.id || ''} onChange={e => switchProfile(e.target.value)} aria-label={t('profile')}>{profiles.map(p => <option key={p.id} value={p.id}>{p.name}{p.shared ? ' (shared with you)' : p.relation !== 'self' ? ` (${p.relation})` : ''}</option>)}</select></div>
         <div className="row" title={t('language')}><Languages size={16} className="faint" /><select className="select" style={{ width: 'auto', borderRadius: 999, padding: '8px 12px' }} value={lang} onChange={e => setLang(e.target.value as any)} aria-label={t('language')}>{LANGS.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}</select></div>
-        <Btn icon onClick={toggleTheme} aria-label="Toggle theme" title={`${t('theme')}: ${theme}`}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</Btn>
         <Notifications />
       </header>
       <main id="main" ref={mainRef} tabIndex={-1} className="content" style={{ outline: 'none' }}><Outlet /><p className="disclaimer">{t('not_a_doctor')}</p></main>

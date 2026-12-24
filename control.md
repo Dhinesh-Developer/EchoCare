@@ -11,7 +11,7 @@ Requirements: Python 3.11+ (3.13 tested), Node 18+ (20 recommended). Optional: T
 ```bash
 # Terminal 1 — backend
 cd backend
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env                 # Windows: copy .env.example .env   then edit .env

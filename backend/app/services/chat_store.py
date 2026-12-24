@@ -2,24 +2,22 @@
 import asyncio
 import json
 import logging
+import threading
 
-from app.core.config import get_settings
-from app.services.vector import local_embed
+from app.services.vector import get_client, local_embed
 
 log = logging.getLogger("echocare.chat_store")
 _collection = None
+_collection_lock = threading.Lock()
 
 
 def _col():
     global _collection
-    if _collection is None:
-        import chromadb
-        from chromadb.config import Settings
-        client = chromadb.PersistentClient(path=get_settings().CHROMA_DIR,
-                                          settings=Settings(anonymized_telemetry=False))
-        _collection = client.get_or_create_collection(
-            "echocare_chat_messages", embedding_function=None,
-            configuration={"hnsw": {"space": "cosine"}})
+    with _collection_lock:
+        if _collection is None:
+            _collection = get_client().get_or_create_collection(
+                "echocare_chat_messages", embedding_function=None,
+                configuration={"hnsw": {"space": "cosine"}})
     return _collection
 
 

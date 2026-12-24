@@ -25,7 +25,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [pid, setPid] = useState<string | null>(getProfileId())
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => (document.documentElement.getAttribute('data-theme') as any) || 'light')
+  const theme: 'light' = 'light'
   const [lang, setLangState] = useState<Lang>(() => { try { return (localStorage.getItem('ec_lang') as Lang) || 'en' } catch { return 'en' } })
   const [toasts, setToasts] = useState<Toast[]>([])
   const [version, setVersion] = useState(0)
@@ -56,9 +56,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('ec-logout', onOut)
   }, [])
 
-  useEffect(() => { document.documentElement.setAttribute('data-theme', theme); try { localStorage.setItem('ec_theme', theme) } catch {} }, [theme])
+  useEffect(() => { document.documentElement.setAttribute('data-theme', 'light'); try { localStorage.setItem('ec_theme', 'light') } catch {} }, [])
   useEffect(() => { setLanguage(lang) }, [lang])
-  const toggleTheme = () => setTheme(t => (t === 'light' ? 'dark' : 'light'))
+  const toggleTheme = () => { document.documentElement.setAttribute('data-theme', 'light') }
   const setLang = (l: Lang) => { setLangState(l); try { localStorage.setItem('ec_lang', l) } catch {}; if (user) api.patch('/api/auth/me', { language: l }).catch(() => {}) }
   const toast = useCallback((msg: string, kind?: 'ok' | 'bad') => { const id = Date.now() + Math.random(); setToasts(t => [...t, { id, msg, kind }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4200) }, [])
   const switchProfile = (id: string) => { setProfileId(id); setPid(id); setVersion(v => v + 1) }

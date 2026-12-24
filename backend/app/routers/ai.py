@@ -24,7 +24,8 @@ def _lang(user, lang):
 # ---------------- Status ----------------
 @router.get("/ai/status")
 async def ai_status():
-    return {"gemini": llm.gemini_configured(), "tavily": llm.tavily_configured(), "classifier_trained": department.model_available(),
+    return {"gemini": llm.gemini_configured(), "gemini_error": llm.gemini_error(),
+            "tavily": llm.tavily_configured(), "classifier_trained": department.model_available(),
             "vector": await vector.stats()}
 
 

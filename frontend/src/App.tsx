@@ -8,13 +8,13 @@ import Dashboard from './pages/Dashboard'
 
 const P = (f: () => Promise<any>) => lazy(f)
 const Story = P(() => import('./pages/Story')), Survey = P(() => import('./pages/Survey')), Tracker = P(() => import('./pages/Tracker')), Vitals = P(() => import('./pages/Vitals'))
-const Reports = P(() => import('./pages/Reports')), Labs = P(() => import('./pages/Labs')), Medicines = P(() => import('./pages/Medicines')), Timeline = P(() => import('./pages/Timeline'))
+const Reports = P(() => import('./pages/Reports')), DailyHealth = P(() => import('./pages/DailyHealth')), Timeline = P(() => import('./pages/Timeline'))
 const Insights = P(() => import('./pages/Insights')), Echo = P(() => import('./pages/Echo')), Guard = P(() => import('./pages/Guard')), Doctors = P(() => import('./pages/Doctors'))
-const Appointments = P(() => import('./pages/Appointments')), Family = P(() => import('./pages/Family')), Emergency = P(() => import('./pages/Emergency')), Consult = P(() => import('./pages/Consult'))
-const Wellness = P(() => import('./pages/Wellness')), Learn = P(() => import('./pages/Learn')), Analytics = P(() => import('./pages/Analytics')), SettingsPage = P(() => import('./pages/Settings'))
+const Family = P(() => import('./pages/Family')), Emergency = P(() => import('./pages/Emergency')), Consult = P(() => import('./pages/Consult'))
+const Wellness = P(() => import('./pages/Wellness')), Analytics = P(() => import('./pages/Analytics')), SettingsPage = P(() => import('./pages/Settings'))
 const Admin = P(() => import('./pages/Admin')), PublicEmergency = P(() => import('./pages/PublicEmergency'))
 const Verification = P(() => import('./pages/Verification')), Vault = P(() => import('./pages/Vault')), Alerts = P(() => import('./pages/Alerts')), Sharing = P(() => import('./pages/Sharing'))
-const Privacy = P(() => import('./pages/Privacy')), VerifiedReport = P(() => import('./pages/VerifiedReport')), VerifiedPrint = P(() => import('./pages/VerifiedPrint'))
+const Privacy = P(() => import('./pages/Privacy')), TrustCenter = P(() => import('./pages/TrustCenter')), VerifiedPrint = P(() => import('./pages/VerifiedPrint'))
 const PublicVerify = P(() => import('./pages/PublicVerify')), PublicShare = P(() => import('./pages/PublicShare'))
 
 const Fallback = () => <div style={{ display: 'grid', placeItems: 'center', height: 240 }}><Spinner /></div>
@@ -30,12 +30,12 @@ export default function App() {
         <Route path="/verified-report/:id/print" element={<VerifiedPrint />} />
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} /><Route path="analytics" element={<Analytics />} /><Route path="timeline" element={<Timeline />} />
-          <Route path="story" element={<Story />} /><Route path="survey" element={<Survey />} /><Route path="tracker" element={<Tracker />} /><Route path="vitals" element={<Vitals />} />
-          <Route path="reports" element={<Reports />} /><Route path="labs" element={<Labs />} /><Route path="medicines" element={<Medicines />} />
+          <Route path="story" element={<Survey />} /><Route path="survey" element={<Survey />} /><Route path="tracker" element={<DailyHealth />} /><Route path="vitals" element={<DailyHealth />} />
+          <Route path="reports" element={<Reports />} /><Route path="medicines" element={<DailyHealth />} />
           <Route path="insights" element={<Insights />} /><Route path="echo" element={<Echo />} /><Route path="guard" element={<Guard />} />
-          <Route path="doctors" element={<Doctors />} /><Route path="appointments" element={<Appointments />} /><Route path="consult" element={<Consult />} /><Route path="emergency" element={<Emergency />} /><Route path="family" element={<Family />} />
-          <Route path="wellness" element={<Wellness />} /><Route path="learn" element={<Learn />} /><Route path="settings" element={<SettingsPage />} /><Route path="admin" element={<Admin />} />
-          <Route path="verification" element={<Verification />} /><Route path="vault" element={<Vault />} /><Route path="verified-report" element={<VerifiedReport />} />
+          <Route path="doctors" element={<Doctors />} /><Route path="consult" element={<Consult />} /><Route path="emergency" element={<Emergency />} /><Route path="family" element={<Family />} />
+          <Route path="wellness" element={<Wellness />} /><Route path="settings" element={<SettingsPage />} /><Route path="admin" element={<Admin />} />
+          <Route path="vault" element={<TrustCenter />} /><Route path="verified-report" element={<TrustCenter />} />
           <Route path="alerts" element={<Alerts />} /><Route path="sharing" element={<Sharing />} /><Route path="privacy" element={<Privacy />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route></>}

@@ -12,13 +12,13 @@ const SLIDES = [
 ]
 
 export default function Login() {
-  const { login, theme, toggleTheme } = useApp()
-  const [mode, setMode] = useState<'login' | 'register'>('login'); const [f, setF] = useState({ name: '', email: '', password: '', consent_ai: false, consent_web: false })
+  const { login } = useApp()
+  const [mode, setMode] = useState<'login' | 'register'>('login'); const [step, setStep] = useState(1); const [f, setF] = useState({ name: '', email: '', password: '', legal_name: '', id_type: 'aadhaar', id_last4: '', date_of_birth: '', phone: '', address: '' })
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [i, setI] = useState(0)
   useEffect(() => { const t = setInterval(() => setI(x => (x + 1) % SLIDES.length), 5000); return () => clearInterval(t) }, [])
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setErr(''); setBusy(true)
-    try { const r = await api.post(`/api/auth/${mode}`, mode === 'login' ? { email: f.email, password: f.password } : f); await login(r.token, r.user) }
+    try { const r = await api.post(`/api/auth/${mode}`, mode === 'login' ? { email: f.email, password: f.password } : f); if (mode === 'register') { setErr('Registration submitted. An administrator must approve your identity before you can sign in.'); setMode('login'); setStep(1) } else await login(r.token, r.user) }
     catch (x: any) { setErr(x.message) } finally { setBusy(false) }
   }
   return <div className="login-wrap">
@@ -34,19 +34,17 @@ export default function Login() {
     </div>
     <div className="login-form"><div className="box fade-in">
       <div className="row between" style={{ marginBottom: 22 }}><div><h1 style={{ fontSize: 24 }}>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1><p className="muted small" style={{ marginTop: 4 }}>{mode === 'login' ? 'Sign in to continue to EchoCare.' : 'Your records stay private to your account.'}</p></div>
-        <Btn icon onClick={toggleTheme} aria-label="Toggle theme">{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</Btn></div>
+        </div>
       <form className="stack" onSubmit={submit}>
         {mode === 'register' && <Field label="Full name"><input className="input" required value={f.name} onChange={e => setF({ ...f, name: e.target.value })} autoComplete="name" /></Field>}
         <Field label="Email"><input className="input" type="email" required value={f.email} onChange={e => setF({ ...f, email: e.target.value })} autoComplete="email" /></Field>
         <Field label="Password" hint={mode === 'register' ? 'At least 8 characters' : undefined}><input className="input" type="password" required minLength={mode === 'register' ? 8 : 1} value={f.password} onChange={e => setF({ ...f, password: e.target.value })} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></Field>
-        {mode === 'register' && <div className="stack" style={{ gap: 8 }}><p className="small muted">Optional. You can change these any time in Privacy &amp; consent. Nothing is sent to an AI provider unless you agree.</p>
-          <label className="row small" style={{ gap: 8, alignItems: 'flex-start' }}><input type="checkbox" checked={f.consent_ai} onChange={e => setF({ ...f, consent_ai: e.target.checked })} />Let EchoCare send my notes and reports to Google Gemini to generate insights and summaries.</label>
-          <label className="row small" style={{ gap: 8, alignItems: 'flex-start' }}><input type="checkbox" checked={f.consent_web} onChange={e => setF({ ...f, consent_web: e.target.checked })} />Let Echo search the web (Tavily) when my records are not enough.</label></div>}
+        {mode === 'register' && step === 2 && <div className="stack"><h3>KYC identity verification</h3><p className="small muted">Submit basic identity details for administrator review. Only the last four ID digits are stored.</p><Field label="Legal name"><input className="input" required value={f.legal_name} onChange={e => setF({ ...f, legal_name: e.target.value })} /></Field><Field label="Government ID"><select className="select" value={f.id_type} onChange={e => setF({ ...f, id_type: e.target.value })}><option value="aadhaar">Aadhaar</option><option value="passport">Passport</option><option value="driving_licence">Driving licence</option><option value="voter_id">Voter ID</option></select></Field><Field label="Last 4 digits"><input className="input" required minLength={4} maxLength={4} value={f.id_last4} onChange={e => setF({ ...f, id_last4: e.target.value.replace(/\D/g, '') })} /></Field><Field label="Date of birth"><input className="input" type="date" value={f.date_of_birth} onChange={e => setF({ ...f, date_of_birth: e.target.value })} /></Field><Field label="Phone"><input className="input" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} /></Field><Field label="Address"><textarea className="textarea" value={f.address} onChange={e => setF({ ...f, address: e.target.value })} /></Field></div>}
         {err && <Alert tone="bad">{err}</Alert>}
-        <Btn variant="primary" type="submit" disabled={busy} style={{ padding: '12px' }}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</Btn>
+        {mode === 'register' && step === 1 ? <Btn variant="primary" type="button" onClick={() => setStep(2)} style={{ padding: '12px' }}>Next</Btn> : <Btn variant="primary" type="submit" disabled={busy} style={{ padding: '12px' }}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Submit registration'}</Btn>}
       </form>
       <p className="small muted" style={{ textAlign: 'center', marginTop: 18 }}>{mode === 'login' ? 'New to EchoCare?' : 'Already registered?'}{' '}<a href="#" onClick={e => { e.preventDefault(); setMode(mode === 'login' ? 'register' : 'login'); setErr('') }}>{mode === 'login' ? 'Create an account' : 'Sign in'}</a></p>
-      <p className="tiny faint" style={{ textAlign: 'center', marginTop: 22 }}>The first account registered becomes the administrator.</p>
+      <p className="tiny faint" style={{ textAlign: 'center', marginTop: 22 }}>New registrations require administrator identity approval before sign-in.</p>
     </div></div>
   </div>
 }

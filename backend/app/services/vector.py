@@ -56,6 +56,11 @@ def _get_client():
         return _client
 
 
+def get_client():
+    """Share one PersistentClient across the evidence and chat collections."""
+    return _get_client()
+
+
 def _collection(backend: str):
     return _get_client().get_or_create_collection(
         name=f"echocare_evidence_{backend}", embedding_function=None,

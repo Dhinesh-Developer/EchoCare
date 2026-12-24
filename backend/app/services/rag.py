@@ -4,6 +4,7 @@ Mongo holds the evidence chunks (source of truth). Chroma holds their semantic i
 passes an evidence-sufficiency gate (>=2 occurrences across >=2 distinct source types), retrieves the most
 relevant chunks from Chroma, and scores confidence with an explainable composite."""
 import re
+import hashlib
 from datetime import datetime
 
 from app.core.db import get_db
@@ -53,9 +54,14 @@ async def add_evidence(user_id: str, profile_id: str, source_type: str, text: st
     docs = []
     ts = now_iso()
     for piece in chunk_text(text):
+        source_ref = (metadata or {}).get("source_id") or new_id()
         docs.append({"_id": new_id(), "user_id": user_id, "profile_id": profile_id, "source_type": source_type,
                      "text": piece, "theme_tags": tag_themes(piece), "metadata": metadata or {},
-                     "timestamp": ts, "indexed": False})
+                     "timestamp": ts, "indexed": False,
+                     # Compatibility fields for deployments that still have the legacy
+                     # unique index (patient_id, source_type, source_ref, text_hash).
+                     "patient_id": profile_id, "source_ref": source_ref,
+                     "text_hash": hashlib.sha256(piece.encode("utf-8")).hexdigest()})
     backend = await vector.upsert(profile_id, [{"id": d["_id"], "text": d["text"], "source_type": d["source_type"],
                                                 "themes": d["theme_tags"], "timestamp": d["timestamp"]} for d in docs])
     for d in docs:

@@ -7,7 +7,7 @@ import { LANGS } from '../lib/i18n'
 import { Alert, Badge, Btn, Card, CardHead, Field, PageHead, Seg, Switch } from '../components/ui'
 
 export default function Settings() {
-  const { user, theme, toggleTheme, lang, setLang, a11y, setA11y, toast, bump, profile } = useApp(); const status = useFetch<any>('/api/ai/status')
+  const { user, lang, setLang, a11y, setA11y, toast, bump, profile } = useApp(); const status = useFetch<any>('/api/ai/status')
   const [pw, setPw] = useState({ current_password: '', new_password: '' })
   const change = async () => { try { await api.post('/api/auth/password', pw); setPw({ current_password: '', new_password: '' }); toast('Password updated', 'ok') } catch (e: any) { toast(e.message, 'bad') } }
   const exp = async () => { const d = await api.get('/api/export'); download(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }), `echocare_${profile?.name || 'profile'}.json`); toast('Export downloaded', 'ok') }
@@ -16,7 +16,7 @@ export default function Settings() {
     <PageHead eyebrow="More" title="Settings" sub="Appearance, accessibility, security, data and AI services." />
     <div className="grid g2">
       <Card><CardHead title="Appearance & accessibility" icon={<Palette size={17} />} /><div className="stack">
-        <div className="row between"><span>Theme</span><Seg value={theme} onChange={v => v !== theme && toggleTheme()} options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} /></div>
+        <div className="row between"><span>Theme</span><span className="badge info">Light</span></div>
         <div className="row between"><span>Language</span><Seg value={lang} onChange={setLang as any} options={LANGS.map(l => ({ value: l.code, label: l.label }))} /></div>
         <div className="row between"><span>Text size</span><Seg value={a11y.text} onChange={v => setA11y({ text: v })} options={[{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }, { value: 'xlarge', label: 'Extra large' }]} /></div>
         <div className="row between"><div><div>High contrast</div><div className="tiny faint">Stronger borders and text colours</div></div><Switch on={a11y.contrast} onChange={v => setA11y({ contrast: v })} label="High contrast" /></div>

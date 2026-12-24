@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from app.core.db import get_db
 from app.core.deps import current_profile, current_user
 from app.core.util import clean, clean_many, new_id, now_iso, today_iso
-from app.services import compare, health_rules as hr, rag
+from app.services import compare, health_rules as hr, rag, llm
 from app.services.safety import EMERGENCY_MESSAGE, EMERGENCY_RESOURCES, check_emergency
 
 router = APIRouter(prefix="/api", tags=["records"])
@@ -21,6 +21,8 @@ def _emergency_payload():
 class StoryIn(BaseModel):
     text: str = Field(min_length=3, max_length=4000)
     mood: str | None = None
+    original_text: str | None = None
+    english_text: str | None = None
 
 
 @router.post("/story")
@@ -28,7 +30,12 @@ async def add_story(body: StoryIn, user=Depends(current_user), prof=Depends(curr
     if check_emergency(body.text):  # safety guard runs BEFORE anything is stored or sent to a model
         return _emergency_payload()
     db = get_db()
-    doc = {"_id": new_id(), "user_id": user["_id"], "profile_id": prof["_id"], "text": body.text.strip(), "mood": body.mood,
+    original = (body.original_text or body.text).strip()
+    english = (body.english_text or body.text).strip()
+    if not body.english_text and any(ord(c) > 127 for c in original):
+        translated = await llm.generate(f"Translate this patient health statement to clear English. Return only the translation, preserving meaning and details:\n{original}", lang="en")
+        if translated.get("ok") and translated.get("text"): english = translated["text"].strip()
+    doc = {"_id": new_id(), "user_id": user["_id"], "profile_id": prof["_id"], "text": english, "original_text": original, "english_text": english, "mood": body.mood,
            "extracted_symptoms": rag.tag_themes(body.text), "timeline": rag.extract_timeline(body.text), "created_at": now_iso()}
     await db.story_entries.insert_one(doc)
     n = await rag.add_evidence(user["_id"], prof["_id"], "story", body.text, {"source_id": doc["_id"]})

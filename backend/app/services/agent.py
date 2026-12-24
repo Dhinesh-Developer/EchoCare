@@ -22,7 +22,10 @@ QKEY = {"duration": "q_duration", "severity": "q_severity", "trigger": "q_trigge
 
 
 def needs_web(query: str, hits: list) -> bool:
-    return bool(WEB_TRIGGERS.search(query)) or len(hits) == 0
+    record_terms = re.compile(r"\b(my|mine|i|past|previous|last|report|medicine|tablet|மருந்து|சர்க்கரை|bp|blood pressure|sugar|symptom|history|record|data)\b", re.I)
+    if record_terms.search(query):
+        return False
+    return bool(WEB_TRIGGERS.search(query)) and len(hits) > 0
 
 
 def missing_details(text: str) -> list[str]:
@@ -72,9 +75,9 @@ async def run_agent(profile_id: str, message: str, history: list[dict] | None, l
             tools.append("web_search")
     evidence = "\n".join(f"- ({c['source_type']}) {c['text']}" for c in chunks) or "(no prior evidence on file yet)"
     webtxt = "\n".join(f"- {r['title']}: {(r.get('content') or '')[:200]}" for r in web if r.get("content")) or "(none)"
-    prompt = (f"Conversation so far:\n{_history_block(history)}\n\nPatient's own health history (private records):\n{evidence}\n\n"
+    prompt = (f"Conversation so far (may contain unrelated chat; do not treat it as a medical record):\n{_history_block(history)}\n\nPatient's own health history (private records for profile {profile_id} only):\n{evidence}\n\n"
               f"General web context (not patient-specific):\n{webtxt}\n\nPatient says: {message}\n\n"
-              "Answer using the patient's own history first; use web context only for general background. "
+              "Answer record questions only from the patient's retrieved records. If the answer is absent, respond exactly with 'No such record found in your EchoCare records.' Never combine details from another person or invent values. Web context is allowed only for clearly general educational questions. "
               "Do not diagnose. If asked for a diagnosis or treatment plan, say you can't provide one and "
               "suggest discussing it with a clinician.")
     res = await llm.generate(prompt, lang=lang)

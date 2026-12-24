@@ -10,7 +10,7 @@ import wave
 from app.core.config import get_settings
 
 SYSTEM_PROMPT = (
-    "You are EchoCare's clinical-evidence assistant. You NEVER provide a diagnosis, even implicitly. "
+    "You are EchoCare's production RAG records assistant. Answer only from the current patient's supplied records and retrieved evidence. Never mix users, profiles, conversations, or example data. For record questions, if the evidence does not contain the answer, say exactly: 'No such record found in your EchoCare records.' Do not guess or use web knowledge to fill that gap. You NEVER provide a diagnosis, even implicitly. "
     "You only phrase observations as discussion points for the patient to raise with a licensed "
     "clinician. Ground every statement strictly in the evidence given to you; never use outside medical "
     "knowledge to fill gaps. If evidence is thin, say so plainly. Keep responses concise, warm and non-alarmist."
@@ -18,6 +18,7 @@ SYSTEM_PROMPT = (
 DEFAULT_GEN_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"]
 LANG_NAMES = {"en": "English", "ta": "Tamil", "hi": "Hindi"}
 _client_cache: dict = {}
+_last_gemini_error: str | None = None
 # Per-request consent flags, set from the signed-in user's Privacy & consent settings (see core/deps.py).
 ai_allowed: contextvars.ContextVar[bool] = contextvars.ContextVar("ai_allowed", default=True)
 web_allowed: contextvars.ContextVar[bool] = contextvars.ContextVar("web_allowed", default=True)
@@ -30,6 +31,39 @@ def gemini_key_present() -> bool:
 def gemini_configured() -> bool:
     """True only when a key exists AND the signed-in user has consented to AI processing."""
     return gemini_key_present() and ai_allowed.get()
+
+
+def gemini_error() -> str | None:
+    """Most recent generation failure, for the settings/status UI."""
+    return _last_gemini_error
+
+
+def _friendly_error(error: Exception) -> str:
+    """Turn common Google API failures into actionable, secret-safe messages."""
+    code = getattr(error, "code", None)
+    match = re.search(r"\b(401|403|429)\b", str(error))
+    code = str(code or (match.group(1) if match else ""))
+    # google-genai exposes the server's error.message separately. It contains
+    # the actual permission reason, while str(error) may include a larger body.
+    detail = str(getattr(error, "message", "") or "").strip()
+    detail = re.sub(r"\s+", " ", detail)[:240]
+    detail_lower = detail.lower()
+    if code == "401":
+        return "Google Gemini rejected GOOGLE_API_KEY (401 Unauthorized). Replace it with a valid Gemini API key in backend/.env, then restart the backend."
+    if code == "403":
+        if "api_key_service_blocked" in detail_lower or "requests to this api" in detail_lower:
+            return "Google blocked this key from the Gemini API (403). In Google Cloud credentials, allow the Generative Language API for this key."
+        if any(term in detail_lower for term in ("denied access", "access_denied", "free tier is not available", "project is restricted")):
+            return ("Google denied Gemini access for this project (403). Check AI Studio → Projects for a restriction or billing notice; "
+                    "creating another key in the same restricted project will not fix it."
+                    + (f" Google says: {detail}" if detail else ""))
+        if "has not been used" in detail_lower or "not enabled" in detail_lower:
+            return "The Gemini API is not enabled for this Google Cloud project (403). Enable the Generative Language API for the key's project."
+        return ("Google Gemini denied this request (403). Check the key's API restrictions and the project's AI Studio status/billing."
+                + (f" Google says: {detail}" if detail else ""))
+    if code == "429":
+        return "Google Gemini quota or rate limit reached (429). Check the key's project quota and billing."
+    return str(error)[:300]
 
 
 def tavily_configured() -> bool:
@@ -87,6 +121,7 @@ def _not_configured(what: str = "GOOGLE_API_KEY") -> dict:
 
 
 def _generate_sync(contents, system: str, lang: str = "en", json_mode: bool = False) -> dict:
+    global _last_gemini_error
     if not gemini_configured():
         return _not_configured()
     try:
@@ -100,6 +135,7 @@ def _generate_sync(contents, system: str, lang: str = "en", json_mode: bool = Fa
             attempted.add(model)
             try:
                 resp = _client().models.generate_content(model=model, contents=contents, config=cfg)
+                _last_gemini_error = None
                 return {"ok": True, "text": resp.text, "provider": f"gemini ({model})", "reason": None}
             except Exception as e:
                 last = e
@@ -110,12 +146,15 @@ def _generate_sync(contents, system: str, lang: str = "en", json_mode: bool = Fa
                 continue
             try:
                 resp = _client().models.generate_content(model=model, contents=contents, config=cfg)
+                _last_gemini_error = None
                 return {"ok": True, "text": resp.text, "provider": f"gemini ({model})", "reason": None}
             except Exception as e:
                 last = e
-        return {"ok": False, "text": None, "provider": "gemini", "reason": str(last)[:300]}
+        _last_gemini_error = _friendly_error(last) if last else "Gemini generation failed for an unknown reason."
+        return {"ok": False, "text": None, "provider": "gemini", "reason": _last_gemini_error}
     except Exception as e:
-        return {"ok": False, "text": None, "provider": "gemini", "reason": str(e)[:300]}
+        _last_gemini_error = _friendly_error(e)
+        return {"ok": False, "text": None, "provider": "gemini", "reason": _last_gemini_error}
 
 
 async def generate(prompt: str, system: str = SYSTEM_PROMPT, lang: str = "en") -> dict:
