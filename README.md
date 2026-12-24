@@ -1,144 +1,256 @@
-# EchoCare — AI Healthcare Companion
+# EchoCare
 
-> A personal health record and decision-support companion for individuals and families. EchoCare organises what a person tells it (symptoms, vitals, medicines, lab reports), explains it in plain language with cited evidence, flags what is worth discussing with a clinician, and helps others trust the documents the person shares — **without ever diagnosing**.
+> EchoCare is a privacy-aware AI healthcare companion that collects a person's health records, daily measurements, medicines, reports, and voice-based history in one place. Its RAG assistant answers from that person's own stored data and clearly reports when a requested record is unavailable.
 
-**Stack:** React 18 + Vite + TypeScript · FastAPI · MongoDB Atlas · ChromaDB (RAG) · Google Gemini and Tavily (optional, consent-gated)
-**Themes:** light and dark · **Languages:** English, தமிழ், हिन्दी · **Version:** 5.0.0 (covers feature-doc versions V1–V3)
+EchoCare is a decision-support and record-management application. It does not diagnose, prescribe, or replace a licensed clinician. Demo data is fictional.
 
-> EchoCare supports, and does not replace, a licensed clinician. It does not diagnose, prescribe or predict disease. Sample data in this repository is fictional.
+## Table of Contents
 
----
+- [Overview](#overview) · [Features](#features) · [Tech Stack](#tech-stack) · [Architecture](#architecture) · [Project Structure](#project-structure)
+- [Prerequisites](#prerequisites) · [Installation](#installation) · [Environment Variables](#environment-variables) · [Usage](#usage)
+- [API Documentation](#api-documentation) · [Database Design](#database-design) · [Testing](#testing) · [Deployment](#deployment)
+- [Security](#security) · [Known Issues](#known-issues) · [Roadmap](#roadmap) · [Contributing](#contributing) · [License](#license) · [Contact](#contact)
 
-## 1. The problem
+## Overview
 
-People keep their health information scattered: paper lab reports, WhatsApp photos, half-remembered symptoms, several family members' records. At the clinic they cannot tell the doctor a clear story. Doctors and employers who receive a shared report cannot easily tell whether it is genuine. AI tools that "answer health questions" often sound confident without evidence.
+EchoCare helps individuals and families maintain a structured health record. Users can describe symptoms by text or voice, complete a guided intake, record daily wellness and vitals, manage medicine doses, upload medical reports, and prepare clinician-friendly summaries.
 
-## 2. What EchoCare does
+The Echo Companion is a retrieval-augmented generation application. Each request is scoped to the signed-in user's selected profile. It retrieves relevant evidence from that profile only. For questions about a report, medicine, symptom, reading, date, or previous event, it does not invent an answer or use another user's information. When the requested record is absent, it responds with `No such record found in your EchoCare records.`
 
-1. **Collects** health information in one place per person (self or family member).
-2. **Understands** it: tags symptoms, builds a timeline, reads uploaded lab reports, tracks trends.
-3. **Explains** it with *retrieval-augmented generation (RAG)*: answers are grounded in the person's own indexed records, with a sufficiency gate and a confidence score. If evidence is too thin, EchoCare says so instead of guessing.
-4. **Protects** the person: emergency wording is detected *before* anything is stored or sent to an AI; consent is required before any external AI call.
-5. **Builds trust** in shared documents: reports are hashed and versioned, checked by a verification engine, and confirmed only by a human reviewer.
-6. **Shares safely**: caregivers and expiring links, with scoped and revocable access.
+## Features
 
-## 3. Architecture
+- Guided health intake combining the former Story and Survey flows
+- Voice-first symptom collection with English and Tamil transcription support
+- Original voice/text wording plus an English copy for stored story entries
+- Daily Health page combining wellness tracking, vitals, and medicine adherence
+- Sleep, water, stress, energy, pain, mood, steps, notes, blood pressure, sugar, heart rate, SpO₂, temperature, weight, and BMI tracking
+- Medicine schedules, daily dose check-offs, adherence summaries, and missed-dose history
+- Medical report upload and manual report values with extraction and range checks
+- Document Vault and Verified Report combined in one Trust Center page
+- SHA-256 file integrity, versions, verification history, and human review workflows
+- Admin KYC review and approval required before newly registered users can sign in
+- Profile-scoped family records and controlled caregiver sharing
+- Dashboard, analytics, timeline, alerts, consultation report, emergency card, doctor directory, and privacy controls
+- Tamil, Hindi, and English interface translations
+- Light theme only
+- Safety screening before emergency content is stored or sent to an AI provider
 
-```
-React SPA (Vite)  ──HTTPS/JSON──▶  FastAPI  ──▶  MongoDB Atlas   (source of truth: users, records, files, audit)
- • light/dark theme                 • JWT auth     ChromaDB       (vector index of evidence, rebuilt from Mongo)
- • runtime ta/hi translation        • consent      Gemini         (optional: reasoning, vision, embeddings)
- • Recharts, Leaflet                  gating       Tavily         (optional: web search)
-```
+## Screenshots
 
-- **MongoDB Atlas** holds all records. For development, `DB_BACKEND=mock` (or no URI) uses an in-memory mock so the app runs with zero setup.
-- **ChromaDB** stores 384-dimension evidence embeddings. Gemini embeddings are used only if the user consented to AI; otherwise a local hashing vectorizer is used. The index can always be rebuilt from MongoDB.
-- **Consent gating:** `ai_processing` and `web_search` are **off by default**. The backend sets per-request flags from the user's privacy settings, so Gemini/Tavily are never called without consent.
-- **Profiles:** every record belongs to a profile (self or family member). Access is checked per request (`X-Profile-Id`) for owners and for caregivers with a viewer/editor role and scopes.
+Screenshots are not currently committed. Add approved images under `docs/assets/` and reference them here when available.
 
-### The Echo agent policy
-`safety check → follow-up questions (if the input is vague) → RAG over the person's evidence → Tavily web search (if allowed and needed) → Gemini (if allowed)`. Every answer carries sources and a confidence value; with no key or consent it honestly reports "not configured" and still returns retrieved evidence.
+## Tech Stack
 
-### Department suggestion
-A TF-IDF + logistic-regression classifier maps symptoms to one of 10 specialties (General Medicine, Neurology, Cardiology, Gastroenterology, Dermatology, ENT, Gynecology, Orthopedics, Pulmonology, Psychiatry). It is trained from the project's canonical keyword map, so its reported accuracy (`backend/ml/metrics.md`) reflects that synthetic keyword data, **not** real clinical performance.
-
-## 4. Feature tour
-
-### Record (V1)
-| Module | What it does |
+| Category | Technology |
 |---|---|
-| **My Story** | Free-text health journal with mood; symptoms and timeline phrases are extracted; indexed for RAG. Emergency text is blocked from storage. |
-| **Health Survey** | Structured intake: age, occupation, activity, main concern, duration, conditions, allergies, family history. |
-| **Daily Tracker** | Sleep, water, stress, energy, pain, mood, steps, notes, with charts and averages. |
-| **Vitals** | Weight/height (BMI), BP, heart rate, fasting/post-meal sugar, SpO₂, temperature, shown against usual target ranges. |
-| **Medical Reports** | Upload PDF/image (OCR + Gemini vision when allowed) or enter values manually; out-of-range flags. |
-| **Lab Trends** | Per-test history, latest reading, out-of-range count. |
-| **Medicines** | Schedule by time slot, daily dose ticks, weekly adherence. |
-| **Appointments** | Upcoming and past visits. |
-| **Emergency Card** | Blood group, allergies, conditions, medicines, contact; optional public QR page showing only these fields. |
-| **Family Profiles** | Separate records per family member. |
-| **Doctors** | Directory with district, specialty, rating, experience, map (demo data; admin can import a real list). |
-| **Consultation Report** | Doctor-friendly PDF of the person's own data with chosen sections. |
-| **Learn** | Plain-language health explainers. |
-| **Dashboard, Analytics, Timeline, Search** | Overviews and charts built from the above. |
+| Frontend | React 18, TypeScript, Vite |
+| UI and charts | CSS, Lucide React, Recharts, React Leaflet |
+| Backend | Python, FastAPI, Uvicorn |
+| Database | MongoDB Atlas or the built-in mock backend |
+| Retrieval | ChromaDB with Gemini embeddings or a local fallback vectorizer |
+| AI | Google Gemini, optional and consent-gated |
+| Web search | Tavily, optional and restricted to general questions |
+| Authentication | JWT, bcrypt, role-based access |
+| Testing | Pytest and TypeScript build checks |
 
-### AI and safety (V2)
-- **AI Insights:** explainable observations with confidence and "discuss with your clinician" framing.
-- **Echo Companion:** chat grounded in the person's evidence; shows sources.
-- **Diagnostic Guard:** safety-first symptom/photo helper. Photos get a quality check and follow-up questions; if AI is allowed it adds cautious *visible-feature* observations and broad possible categories — never a disease name or a prediction.
-- **Second-opinion compare:** side-by-side diff of two opinions with conflict signals.
-- **Goals, Wellness, notifications, Analytics.**
+## Architecture
 
-### Trust, safety and privacy (V3)
-- **KYC levels:** e-mail OTP proves *access to the contact*, nothing more. Identity details plus an uploaded ID go to a human reviewer.
-- **Report Vault:** every file is stored with a SHA-256 hash, versions and a history; an integrity check detects changes.
-- **Verification engine:** checks name match, date sanity, internal consistency, trusted-issuer registry, and file signals (editing tools, modified-after-created). Automatic result is capped at **Partially Verified**; **Verified requires a human reviewer** (who cannot review their own report).
-- **Verified Report:** a shareable summary (PDF + QR) that separates what is *verified identity*, *verified document*, *patient-entered*, *extracted*, *AI-generated* and *reviewed*. The public QR page exposes **no health data**.
-- **Alerts:** configurable thresholds (BP, sugar, SpO₂, heart rate, temperature, sleep, stress, pain, adherence) with urgent/soon/routine levels.
-- **Privacy centre:** consents, retention period, data export, delete-all, and an audit trail.
-- **Caregiver sharing and share links:** viewer/editor roles with scopes (records, reports, vitals, medicines, insights); links with expiry, optional passcode, view limits and revoke.
-- **Accessibility:** skip link, landmarks, focus states, ARIA labels. **Languages:** Tamil/Hindi UI through a runtime translation layer.
-
-## 5. Project structure
-```
-backend/
-  app/
-    main.py            app factory, routers, static frontend
-    core/              config, db (Atlas/mock), security (JWT, bcrypt), deps (auth, profile access, consent)
-    routers/           auth, profiles, records, ai, dashboard, directory, admin, trust, safety_net, verified
-    services/          rag, vector (Chroma), agent, llm (Gemini/Tavily), safety, department, labs, docreader (OCR),
-                       verification, vault, verified_report, alerts, report_pdf, mailer, doctors, compare, i18n, demo
-    data/              canonical SPECIALTIES, learn content
-  ml/                  classifier training script, model, metrics
-  tests/               47 automated tests (pytest)
-  requirements.txt  requirements-dev.txt  .env.example  Dockerfile
-frontend/
-  src/pages/           34 pages     src/components/  layout, charts, UI kit
-  src/lib/             api, store, i18n, translate (ta/hi)    src/locales/  ta.json, hi.json
-control.md   FEATURES.md   .vscode/
+```text
+React/Vite SPA
+      │ HTTPS JSON and multipart requests
+      ▼
+FastAPI routers and services
+      ├── JWT authentication, KYC approval, profile access, audit logging
+      ├── MongoDB or mock database for source records and files
+      ├── ChromaDB retrieval index for profile-scoped evidence
+      ├── Gemini for optional generation, transcription, extraction, and embeddings
+      └── Tavily for optional general web context
 ```
 
-## 6. Quick start
+The Echo request sequence is safety screening, follow-up handling when appropriate, profile-scoped retrieval, optional general web search, and language-aware response generation. Private record questions do not use web search to fill missing evidence.
+
+## Project Structure
+
+```text
+echocare_v3/
+├── backend/app/
+│   ├── main.py
+│   ├── core/                 # configuration, database, auth dependencies
+│   ├── routers/              # auth, records, AI, trust, reports, profiles, admin
+│   └── services/             # RAG, vectors, agent, safety, files, reports
+├── backend/tests/
+├── backend/.env.example
+├── backend/requirements.txt
+├── frontend/src/components/
+├── frontend/src/pages/
+├── frontend/src/lib/
+├── frontend/src/locales/
+├── frontend/package.json
+├── FEATURES.md
+├── control.md
+└── README.md
+```
+
+## Prerequisites
+
+- Python 3.11 or later recommended
+- Node.js 18 or later and npm
+- Git
+- MongoDB Atlas or local MongoDB for persistent storage
+- Google Gemini API key only for optional AI functions
+- Tavily API key only for optional general web search
+
+## Installation
+
+### 1. Clone the repository
+
 ```bash
-# backend
-cd backend && python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+git clone YOUR_REPOSITORY_URL
+cd EchoCare_v3/echocare_v3
+```
+
+Replace `YOUR_REPOSITORY_URL` with the actual repository URL.
+
+### 2. Configure and start the backend
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env            # Windows: copy .env.example .env
-python -m uvicorn app.main:app --reload --port 8000
-# frontend (second terminal)
-cd frontend && npm install && npm run dev       # http://localhost:3000
+uvicorn app.main:app --reload --port 8000
 ```
-Register the first account (it becomes admin), then **Settings → Load demo data**. API docs: `http://localhost:8000/docs`. Full run, Atlas and deployment steps: **[control.md](control.md)**.
 
-## 7. Configuration
-Copy `backend/.env.example` to `backend/.env`. Key settings: `MONGODB_URI`, `DB_BACKEND`, `SECRET_KEY`, `GOOGLE_API_KEY`, `TAVILY_API_KEY`, `CHROMA_DIR`, `FRONTEND_URL`, optional `SMTP_*`. **Never commit `.env`.** Use a unique `SECRET_KEY` per deployment and rotate any credential that was ever shared in plain text.
+Set `DB_BACKEND=mock` for a no-database development run. Use MongoDB settings for persistent data.
 
-## 8. Testing
+### 3. Start the frontend
+
+In a second terminal:
+
 ```bash
-pip install -r backend/requirements-dev.txt
-cd backend && python -m pytest -q          # 47 tests: auth, records, RAG, safety, verification, sharing, privacy, alerts
+cd frontend
+npm install
+npm run dev
 ```
-Sample fictional reports, a sample ID image and step-by-step test data for every module are provided separately in the test-data pack (`TEST_ALL_MODULES.md`).
 
-## 9. Security and privacy design
-- Passwords hashed with bcrypt; JWT sessions; role checks on admin and reviewer actions.
-- No external AI or web call without explicit per-user consent; emergency/safety screening runs before storage or any model call.
-- Profile-scoped queries everywhere; caregiver access enforced server-side by role and scope, and audited.
-- Public pages (emergency card, verify page, share links) reveal the minimum: the verify page shows only report id, status, date and hash.
-- Share links: expiry, optional passcode, view limit, revocation.
+Open `http://localhost:3000`. FastAPI documentation is available at `http://localhost:8000/docs`.
 
-## 10. Honest limitations
-- **Not a medical device.** No diagnosis, treatment advice or risk prediction.
-- **"Verified" needs a human.** OTP proves contact access only; AI extraction cannot prove a hospital issued a document.
-- **OTP e-mail** needs SMTP; in development the code is returned in the API response (never in production).
-- **AI features** need keys *and* consent; otherwise the app says "not configured".
-- **Server PDFs are English only**; Tamil/Hindi reports use the printable page ("Save as PDF").
-- **Translations** are applied at runtime; user-entered text and demo doctor names stay as typed.
-- **Doctor directory** is demo data. **Classifier metrics** come from synthetic keyword data.
-- Uploaded files are stored in MongoDB (size limit `MAX_UPLOAD_MB`); not intended for very large archives.
+## Environment Variables
 
-## 11. Roadmap ideas
-Real doctor-directory import, SMS OTP, DigiLocker/issuer-API verification, wearable sync, server-side Tamil/Hindi PDF fonts, mobile app, clinician portal, background retention jobs, automated end-to-end browser tests.
+Copy `backend/.env.example` to `backend/.env`. The example file contains the complete supported configuration.
 
-## 12. Documentation map
-`control.md` run/deploy/troubleshoot · `FEATURES.md` version-wise status · `backend/.env.example` configuration · `/docs` live API reference.
+| Variable | Purpose | Required |
+|---|---|---|
+| `DB_BACKEND` | `mock` or MongoDB-backed storage | Yes |
+| `MONGODB_URI` | MongoDB connection string | MongoDB only |
+| `MONGODB_DB` | MongoDB database name | MongoDB only |
+| `SECRET_KEY` | JWT signing secret | Yes |
+| `GOOGLE_API_KEY` | Gemini generation, transcription, vision, or embeddings | Optional |
+| `TAVILY_API_KEY` | General web search | Optional |
+| `CHROMA_DIR` | ChromaDB persistence directory | Optional |
+| `FRONTEND_URL` | Allowed frontend origin | Recommended |
+| `SMTP_*` | E-mail OTP and mail delivery settings | Optional |
+| `MAX_UPLOAD_MB` | Maximum upload size | Optional |
+
+Never commit `.env` files, API keys, JWT secrets, or uploaded health documents.
+
+## Usage
+
+1. Register with name, email, password, and required KYC details.
+2. Wait for administrator identity approval. Non-admin users cannot sign in before approval.
+3. Complete the guided Health Survey. Voice recording can capture the user's description in English or Tamil.
+4. Use Daily Tracker for wellness, vitals, and medicine doses.
+5. Upload reports through Medical Reports. Documents appear in the combined Trust Center.
+6. Ask Echo Companion questions about the selected profile's records, such as recent reports or medicines taken.
+7. If a requested record was never stored, EchoCare reports that it could not find the record.
+
+## API Documentation
+
+The complete API contract is generated by FastAPI at `/docs` and `/openapi.json`.
+
+| Group | Representative endpoints | Purpose |
+|---|---|---|
+| Authentication | `/api/auth/register`, `/api/auth/login`, `/api/auth/me` | Account and session management |
+| KYC | `/api/kyc/identity`, `/api/kyc/admin/pending`, `/api/kyc/admin/{uid}/decide` | Identity submission and approval |
+| Records | `/api/story`, `/api/survey`, `/api/tracker`, `/api/vitals` | Patient-entered health records |
+| Medicines | `/api/medicines`, `/api/medicines/{id}/dose` | Schedules and adherence |
+| Reports | `/api/reports`, `/api/reports/{id}` | Uploads and extracted report data |
+| AI | `/api/chat`, `/api/voice/transcribe`, `/api/ai/status` | RAG chat, voice, provider status |
+| Trust | `/api/vault`, `/api/verified-report`, `/api/review/queue` | Vault and human review |
+| Sharing | `/api/sharing/*` | Profiles and caregiver access |
+
+Use `/docs` for authorization requirements, schemas, response models, and the full endpoint list.
+
+## Database Design
+
+MongoDB is the source of truth. Records are keyed by `user_id` and `profile_id` so family profiles remain isolated. Main collections include users, profiles, story entries, survey responses, tracker entries, vitals, medicines, dose logs, reports, KYC documents, verified reports, sharing records, alerts, chat messages, consents, and audit events.
+
+ChromaDB is a rebuildable retrieval index. Evidence includes a profile identifier and source metadata. It is not the authority for ownership or authorization. Every profile-scoped request is checked by the backend.
+
+## Testing
+
+```bash
+cd backend
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+python3 -m pytest -q
+```
+
+Frontend type check and production build:
+
+```bash
+cd frontend
+npm run build
+```
+
+## Deployment
+
+Build the frontend with `npm run build`, serve `frontend/dist`, and run FastAPI behind an HTTPS reverse proxy. Configure persistent MongoDB, persistent ChromaDB storage, a unique `SECRET_KEY`, upload limits, allowed origins, and SMTP when required. Review health checks and logs before public deployment. See [control.md](control.md) for project-specific operations notes.
+
+## Security
+
+- Passwords use bcrypt and sessions use JWTs.
+- New non-admin registrations require KYC approval before login.
+- Queries are scoped to the authenticated user and selected profile.
+- Administrator and reviewer actions require server-side authorization.
+- Emergency screening runs before relevant storage or model operations.
+- Gemini and Tavily access is controlled by backend configuration and privacy settings.
+- Public verification pages expose limited metadata rather than health records.
+- File integrity uses SHA-256 hashes and version history.
+- Use HTTPS, rotate secrets, validate uploads, and keep dependencies updated.
+
+## Known Issues
+
+- EchoCare is not a medical device and cannot diagnose or prescribe.
+- Gemini, Tavily, SMTP, and MongoDB require external configuration when enabled.
+- The mock database is for development and is not durable across restarts.
+- Doctor-directory data may be demonstration data.
+- PDF generation and some translated output are English-first.
+- KYC review is administrator-driven. An ID suffix is not proof of identity by itself.
+- Uploaded documents require an appropriate production storage and retention policy.
+- No production clinical accuracy claim is made.
+
+## Roadmap
+
+- [ ] Add production object storage for uploaded documents
+- [ ] Add automated end-to-end browser coverage
+- [ ] Add issuer or DigiLocker verification where appropriate
+- [ ] Add wearable integrations and background retention jobs
+- [ ] Improve clinician workflows and multilingual PDF generation
+
+## Contributing
+
+1. Fork the repository.
+2. Create a focused feature branch.
+3. Update tests and documentation with the change.
+4. Run backend tests and `npm run build`.
+5. Submit a pull request describing behavior, security impact, and verification performed.
+
+## License
+
+No license file is currently present in the repository. Add a `LICENSE` file before distributing the project or accepting external contributions under a defined license.
+
+## Contact
+
+The maintainer, official repository URL, issue tracker, and support email are not declared in the current project files. Add them here when finalized.
