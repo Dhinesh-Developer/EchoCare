@@ -1,7 +1,9 @@
-"""District-wise doctor directory: DEMO data out of the box (clearly labelled), real data via CSV/Excel import."""
+"""CMCHIS hospital directory with optional CSV/Excel import support."""
 import math
 import random
+import re
 import urllib.parse
+from pathlib import Path
 
 from app.core.db import get_db
 from app.data.specialties import ALL_SPECIALTIES
@@ -42,6 +44,36 @@ def _generate() -> list[dict]:
 DEMO_DOCTORS = _generate()
 
 
+def _load_cmchis_directory() -> list[dict]:
+    source = Path(__file__).resolve().parents[3] / "hospital_data.txt"
+    if not source.exists():
+        return []
+    text = source.read_text(encoding="utf-8")
+    centers = {**DISTRICTS, "Ariyalur": (11.14, 79.08), "Chengalpattu": (12.69, 79.98), "Cuddalore": (11.75, 79.77), "Dharmapuri": (12.13, 78.16), "Dindigul": (10.36, 77.97), "Kallakurichi": (11.74, 78.96), "Kancheepuram": (12.83, 79.70), "Kanyakumari": (8.18, 77.41), "Karur": (10.96, 78.08), "Krishnagiri": (12.52, 78.21), "Mayiladuthurai": (11.10, 79.65), "Nagapattinam": (10.77, 79.84), "Namakkal": (11.22, 78.17), "Perambalur": (11.23, 78.88), "Pudukkottai": (10.38, 78.82), "Ramanathapuram": (9.36, 78.84), "Ranipet": (12.93, 79.33), "Sivaganga": (9.84, 78.48), "Tenkasi": (8.96, 77.31), "Theni": (10.01, 77.48), "Thoothukudi": (8.81, 78.15), "Tiruvallur": (13.14, 79.91), "Tiruvarur": (10.77, 79.64), "Tirupathur": (12.50, 78.57), "Viluppuram": (11.94, 79.49), "Virudhunagar": (9.59, 77.96)}
+    rng, out, current, record = random.Random(20261225), [], None, None
+    for line in text.splitlines():
+        m = re.match(r"DISTRICT:\s*(.+)", line, re.I)
+        if m:
+            current = m.group(1).strip().title(); continue
+        m = re.match(r"\s*\d+\.\s+(.+?)\.?\s*$", line)
+        if m and current:
+            if record: out.append(record)
+            name = m.group(1).strip().rstrip('.')
+            record = {"name": name, "hospital": name, "district": current, "address": "", "ownership": "", "facility_type": "", "listed_specialties": []}
+        elif record and re.match(r"\s*(Ownership|Type|Address|Listed specialties):", line, re.I):
+            key, value = line.strip().split(":", 1); key = key.lower().replace(" ", "_")
+            if key == "listed_specialties": record[key] = [x.strip() for x in value.split(",") if x.strip()]
+            else: record[key] = value.strip()
+    if record: out.append(record)
+    for i, d in enumerate(out, 1):
+        lat, lon = centers.get(d["district"], (11.1, 78.4))
+        d.update({"id": f"cmchis-{i}", "specialty": d["listed_specialties"][0] if d["listed_specialties"] else "Not listed", "lat": round(lat + rng.uniform(-.025, .025), 5), "lon": round(lon + rng.uniform(-.025, .025), 5), "rating": 0, "years_experience": 0, "consultation_fee_inr": 0, "phone": "", "is_demo_data": False, "location_precision": "district_approximate"})
+    return out
+
+
+CMCHIS_HOSPITALS = _load_cmchis_directory()
+
+
 def haversine_km(lat1, lon1, lat2, lon2) -> float:
     p1, p2 = math.radians(lat1), math.radians(lat2)
     dphi, dl = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
@@ -58,7 +90,7 @@ async def get_directory() -> tuple[list[dict], str]:
             d["id"] = d.pop("_id")
             out.append(d)
         return out, "imported"
-    return DEMO_DOCTORS, "demo"
+    return CMCHIS_HOSPITALS, "cmchis"
 
 
 def navigate_url(lat, lon) -> str:

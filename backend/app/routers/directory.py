@@ -26,7 +26,7 @@ async def doctors_meta():
     for d in directory:
         centers.setdefault(d["district"], []).append((d["lat"], d["lon"]))
     districts = {k: [sum(p[0] for p in v) / len(v), sum(p[1] for p in v) / len(v)] for k, v in sorted(centers.items())}
-    present = {d["specialty"] for d in directory}
+    present = {s for d in directory for s in d.get("listed_specialties", [d["specialty"]])}
     specs = [s for s in ALL_SPECIALTIES if s in present] + sorted(present - set(ALL_SPECIALTIES))
     return {"source": source, "districts": districts, "specialties": specs, "total": len(directory),
             "disclaimer": "Demo directory: representative names and approximate coordinates. Import a real directory in Admin." if source == "demo" else "Imported directory."}
@@ -34,13 +34,16 @@ async def doctors_meta():
 
 @router.get("/doctors")
 async def find_doctors(district: str | None = None, specialty: str | None = None, lat: float | None = None, lon: float | None = None,
-                       min_rating: float = 0, q: str | None = None, limit: int = Query(200, le=1000)):
+                       min_rating: float = 0, q: str | None = None, specialty_q: str | None = None, limit: int = Query(1000, le=2000)):
     directory, source = await dr.get_directory()
     res = directory
     if district and district != "All":
         res = [d for d in res if d["district"] == district]
     if specialty and specialty != "All":
-        res = [d for d in res if d["specialty"] == specialty]
+        res = [d for d in res if specialty.lower() in {s.lower() for s in d.get("listed_specialties", [d.get("specialty", "")])}]
+    if specialty_q:
+        sq = specialty_q.lower().strip()
+        res = [d for d in res if sq in " ".join(d.get("listed_specialties", [d.get("specialty", "")])).lower()]
     if min_rating:
         res = [d for d in res if d["rating"] >= min_rating]
     if q:

@@ -3,7 +3,7 @@ import io
 import json
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -79,6 +79,23 @@ async def evidence_search(body: SearchIn, prof=Depends(current_profile)):
 class ChatIn(BaseModel):
     message: str
     lang: str | None = None
+
+
+class GeneralChatIn(BaseModel):
+    message: str = Field(min_length=2, max_length=500)
+
+
+@router.post("/general-chat")
+async def general_chat(body: GeneralChatIn, user=Depends(current_user)):
+    """General healthcare information search; never uses private patient records."""
+    result = await llm.tavily_search(f"healthcare information: {body.message}", 3)
+    if not result["ok"]:
+        return {"content": result["reason"], "sources": [], "configured": False}
+    sources = result["results"]
+    content = "Short answer from current web sources:\n\n" + "\n\n".join(
+        f"• {s.get('title', 'Source')}: {(s.get('content') or '')[:280].strip()}" for s in sources)
+    content += "\n\nFor personal medical advice, consult a licensed clinician."
+    return {"content": content, "sources": sources, "configured": True}
 
 
 @router.post("/chat")

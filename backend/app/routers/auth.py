@@ -47,6 +47,8 @@ async def register(body: RegisterIn):
     uid = new_id()
     user = {"_id": uid, "name": body.name.strip(), "email": email, "password_hash": hash_password(body.password),
             "is_admin": first, "language": "en", "created_at": now_iso(),
+            # Approval is a one-time gate for newly created non-admin accounts.
+            "approval_required": not first,
             "kyc": {"status": "identity_verified" if first else "identity_pending", "legal_name": body.legal_name.strip(), "id_type": body.id_type, "id_last4": body.id_last4, "date_of_birth": body.date_of_birth, "phone": body.phone, "address": body.address, "submitted_at": now_iso()},
             "privacy": {"ai_processing": False, "web_search": False, "caregiver_sharing": True, "retention_days": None}}
     await db.users.insert_one(user)
@@ -64,7 +66,9 @@ async def login(body: LoginIn):
     u = await get_db().users.find_one({"email": body.email.lower()})
     if not u or not verify_password(body.password, u["password_hash"]):
         raise HTTPException(401, "Incorrect email or password")
-    if not is_admin(u) and (u.get("kyc") or {}).get("status") != "identity_verified":
+    # Existing accounts (created before approval_required was introduced) remain
+    # usable. Only newly registered accounts are held for administrator review.
+    if u.get("approval_required") and not is_admin(u) and (u.get("kyc") or {}).get("status") != "identity_verified":
         raise HTTPException(403, "Your identity verification is awaiting administrator approval")
     await audit(u, "login")
     try:
